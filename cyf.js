@@ -1,18 +1,23 @@
-// ----- Storage (we'll swap this part out in step 4) -----
-function loadWishes() {
-  return JSON.parse(localStorage.getItem("wishes") || "[]");
-}
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-function saveWishes(list) {
-  localStorage.setItem("wishes", JSON.stringify(list));
-}
+const firebaseConfig = {
+  apiKey: "AIzaSyDns9xbim87frgQhEYyN1sW1Y2XGqHumOg",
+  authDomain: "unwrapped-tree.firebaseapp.com",
+  projectId: "unwrapped-tree",
+  storageBucket: "unwrapped-tree.firebasestorage.app",
+  messagingSenderId: "614666509331",
+  appId: "1:614666509331:web:85b9cdbd6f8b91a03633e6"
+};
 
-// Each device gets an ID so it knows which wish is "mine"
-let myId = localStorage.getItem("myId");
-if (!myId) {
-  myId = "id" + Date.now();
-  localStorage.setItem("myId", myId);
-}
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let myId = null;     // this device's hidden ID
+let wishes = [];     // everyone's wishlists
+let filled = false;  // have we filled the form with my wish yet?
 
 // ----- Grab elements from the page -----
 const tree = document.getElementById("tree");
@@ -25,13 +30,34 @@ const deleteBtn = document.getElementById("deleteBtn");
 
 const colors = ["#c62f3b", "#e8b230", "#2d6fd1", "#8a3fc2", "#e8742a"];
 
+// ----- Connect: sign in quietly, then listen for changes -----
+let listening = false;
+
+onAuthStateChanged(auth, function (user) {
+  if (!user) {
+    signInAnonymously(auth);
+    return;
+  }
+  myId = user.uid;
+  if (listening) return;
+  listening = true;
+
+  const q = query(collection(db, "wishes"), orderBy("created"));
+  onSnapshot(q, function (snapshot) {
+    wishes = snapshot.docs.map(function (d) {
+      return { id: d.id, ...d.data() };
+    });
+    drawTree();   // redraws live whenever anyone posts, edits, or deletes
+  }, function (error) {
+    console.error(error);
+  });
+});
+
 // ----- Draw the ornaments on the tree -----
 function drawTree() {
-  tree.innerHTML = ""; // clear old ornaments
-  const wishes = loadWishes();
+  tree.innerHTML = "";
 
   wishes.forEach(function (item, i) {
-    // Work out which row and spot this ornament goes in
     let row = 0;
     let left = i;
     while (left > row) {
@@ -39,9 +65,9 @@ function drawTree() {
       row++;
     }
     const inRow = row + 1;
-    const half = 4 + row * 4.4;               // tree width at this row
-    const y = Math.min(14 + row * 8.1, 86);   // % from the top
-    const x = inRow === 1 ? 50 : 50 - half + (2 * half) * (left / (inRow - 1)); 
+    const half = 4 + row * 4.4;
+    const y = Math.min(14 + row * 8.1, 86);
+    const x = inRow === 1 ? 50 : 50 - half + (2 * half) * (left / (inRow - 1));
 
     const orn = document.createElement("button");
     orn.className = "ornament" + (item.id === myId ? " mine" : "");
@@ -50,31 +76,66 @@ function drawTree() {
     orn.style.background = colors[i % colors.length];
     orn.textContent = item.code.charAt(0).toUpperCase();
     orn.onclick = function () { showPopup(item); };
-tree.appendChild(orn);
+    tree.appendChild(orn);
 
-// the name label sits just below the ornament
-const label = document.createElement("span");
-label.className = "ornament-name";
-label.textContent = item.code;
-label.style.left = x + "%";
-label.style.top = y + "%";
-tree.appendChild(label);
+    const label = document.createElement("span");
+    label.className = "ornament-name";
+    label.textContent = item.code;
+    label.style.left = x + "%";
+    label.style.top = y + "%";
+    tree.appendChild(label);
   });
 
-  // If I already posted, fill the form so I can edit
   const mine = wishes.find(function (w) { return w.id === myId; });
   if (mine) {
-  codeInput.value = mine.code;
-  wishInput.value = mine.wish;
-  button.textContent = "Save changes";
-  deleteBtn.hidden = false;      // show the remove button
-} else {
-  button.textContent = "Post to tree";
-  deleteBtn.hidden = true;       // nothing to remove yet
-}
+    if (!filled) {                    // fill the form only once, so we never
+      codeInput.value = mine.code;    // overwrite what you're typing
+      wishInput.value = mine.wish;
+      filled = true;
+    }
+    button.textContent = "Save changes";
+    deleteBtn.hidden = false;
+  } else {
+    button.textContent = "Post to tree";
+    deleteBtn.hidden = true;
+  }
 }
 
-// Turns links inside text into clickable links
+// ----- Add or edit my wishlist -----
+form.addEventListener("submit", async function (event) {
+  event.preventDefault();
+  if (!myId) {
+    alert("Still connecting. Please try again in a moment.");
+    return;
+  }
+  const mine = wishes.find(function (w) { return w.id === myId; });
+
+  try {
+    await setDoc(doc(db, "wishes", myId), {
+      code: codeInput.value.trim(),
+      wish: wishInput.value.trim(),
+      created: mine ? mine.created : Date.now()
+    });
+  } catch (error) {
+    console.error(error);
+    alert("Couldn't save. Please check your internet and try again.");
+  }
+});
+
+// ----- Remove my ornament -----
+deleteBtn.addEventListener("click", async function () {
+  if (!confirm("Remove your ornament from the tree?")) return;
+  try {
+    await deleteDoc(doc(db, "wishes", myId));
+    codeInput.value = "";
+    wishInput.value = "";
+    filled = false;
+  } catch (error) {
+    console.error(error);
+    alert("Couldn't remove it. Please try again.");
+  }
+});
+
 // Adds text to an element, turning links into clickable links
 function addTextWithLinks(element, text) {
   const parts = text.split(/(https?:\/\/[^\s]+|www\.[^\s]+)/g);
@@ -96,13 +157,13 @@ function addTextWithLinks(element, text) {
 // Builds the whole wishlist: bullets, numbers, and plain lines
 function renderWish(container, text) {
   container.textContent = "";
-  let list = null;      // the list we're currently building
+  let list = null;
   let listType = "";
 
   text.split("\n").forEach(function (line) {
     line = line.trim();
 
-    if (line === "") {  // a blank line ends the current list
+    if (line === "") {
       list = null;
       return;
     }
@@ -112,7 +173,7 @@ function renderWish(container, text) {
 
     if (bullet || number) {
       const type = bullet ? "ul" : "ol";
-      if (!list || listType !== type) {   // start a new list if needed
+      if (!list || listType !== type) {
         list = document.createElement(type);
         listType = type;
         container.appendChild(list);
@@ -140,50 +201,11 @@ document.getElementById("popupClose").onclick = function () {
   popup.close();
 };
 
-// ----- When the form is submitted: add or edit -----
-form.addEventListener("submit", function (event) {
-  event.preventDefault(); // stop the page from reloading
-
-  const wishes = loadWishes();
-  const mine = wishes.find(function (w) { return w.id === myId; });
-
-  if (mine) {
-    mine.code = codeInput.value.trim();   // edit existing
-    mine.wish = wishInput.value.trim();
-  } else {
-    wishes.push({                          // add new
-      id: myId,
-      code: codeInput.value.trim(),
-      wish: wishInput.value.trim()
-    });
-  }
-
-  saveWishes(wishes);
-  drawTree();
-});
-// ----- Remove my ornament -----
-deleteBtn.addEventListener("click", function () {
-  if (!confirm("Remove your ornament from the tree?")) return;
-
-  const wishes = loadWishes().filter(function (w) {
-    return w.id !== myId;      // keep everyone except me
-  });
-
-  saveWishes(wishes);
-  codeInput.value = "";
-  wishInput.value = "";
-  drawTree();
-});
-
-
-drawTree();
-
 // ----- Countdown to the year-end fellowship -----
-// +08:00 means Philippine time, so it's correct on every device
 const fellowshipDate = new Date("2026-12-28T17:00:00+08:00");
 
 function updateCountdown() {
-  const diff = fellowshipDate - new Date(); // milliseconds left
+  const diff = fellowshipDate - new Date();
 
   if (diff <= 0) {
     document.getElementById("timer").textContent = "🎉 It's fellowship time! Praise God!";
