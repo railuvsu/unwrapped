@@ -164,6 +164,16 @@ onAuthStateChanged(auth, function (user) {
 });
 
 // ----- Screen 1: the song list -----
+// Shuffle the order ONCE per visit. Each song keeps its own id and PIN;
+// only the order it appears in on the screen changes.
+const displayOrder = SONGS.map(function (_, i) { return i; });
+for (let k = displayOrder.length - 1; k > 0; k--) {
+  const j = Math.floor(Math.random() * (k + 1));
+  const tmp = displayOrder[k];
+  displayOrder[k] = displayOrder[j];
+  displayOrder[j] = tmp;
+}
+
 function renderSongs() {
   const box = $("songList");
   box.textContent = "";
@@ -171,8 +181,8 @@ function renderSongs() {
     box.textContent = "Loading songs…";
     return;
   }
-  SONGS.forEach(function (name, i) {
-    const id = songId(i);
+  displayOrder.forEach(function (songIndex, position) {
+    const id = songId(songIndex);      // the song's real id (and PIN) never changes
     const c = claims[id];
 
     const b = document.createElement("button");
@@ -181,11 +191,11 @@ function renderSongs() {
 
     const num = document.createElement("span");
     num.className = "num";
-    num.textContent = i + 1;
+    num.textContent = position + 1;    // number shown on screen = place in the shuffled list
 
     const title = document.createElement("span");
     title.className = "title";
-    title.textContent = name;
+    title.textContent = SONGS[songIndex];
 
     const tag = document.createElement("span");
     tag.className = "tag";
@@ -513,66 +523,3 @@ const countdownTimer = setInterval(updateCountdown, 1000);
 
 // ----- Start -----
 showScreen(screen);
-
-// ----- Falling snow -----
-(function () {
-  const canvas = document.getElementById("snow");
-  if (!canvas) return;
-
-  // Skip the animation for people who prefer less motion
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-  const ctx = canvas.getContext("2d");
-  let w = 0;
-  let h = 0;
-  let flakes = [];
-
-  function makeFlake(startAnywhere) {
-    return {
-      x: Math.random() * w,
-      y: startAnywhere ? Math.random() * h : -10,
-      r: 1.5 + Math.random() * 3,         // size
-      speed: 0.5 + Math.random() * 1.2,   // fall speed
-      sway: Math.random() * Math.PI * 2   // sideways wobble
-    };
-  }
-
-  function resize() {
-    const dpr = window.devicePixelRatio || 1;
-    w = window.innerWidth;
-    h = window.innerHeight;
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    // fewer flakes on small screens so phones stay smooth
-    const count = Math.max(35, Math.min(110, Math.round(w / 12)));
-    flakes = [];
-    for (let i = 0; i < count; i++) flakes.push(makeFlake(true));
-  }
-
-  function draw() {
-    ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = "rgba(130, 175, 215, 0.6)";   // flake color
-
-    flakes.forEach(function (f) {
-      f.y += f.speed;
-      f.sway += 0.02;
-      f.x += Math.sin(f.sway) * 0.4;
-
-      if (f.y > h + 10) {            // fell off the bottom: restart at the top
-        Object.assign(f, makeFlake(false));
-      }
-
-      ctx.beginPath();
-      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    requestAnimationFrame(draw);
-  }
-
-  window.addEventListener("resize", resize);
-  resize();
-  draw();
-})();
