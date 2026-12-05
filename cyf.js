@@ -193,7 +193,7 @@ function addCover(art, id) {
     art.textContent = "";
     art.appendChild(img);
   };
-  img.src = "covers/" + id + ".jpg";
+  img.src = id + ".jpg";
   if (coverOk[id]) {              // already loaded before: show it right away
     art.textContent = "";
     art.appendChild(img);
