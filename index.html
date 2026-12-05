@@ -3,67 +3,110 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CYF Exchange Gift Tree</title>
+  <title>Gift Exchange Wishlist Tree</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Patrick+Hand&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Patrick+Hand&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="cyf.css">
 </head>
 <body>
   <h1>UNWRAPPED</h1>
-  <p class="intro">Christmas is about celebrating the greatest gift of all: Jesus. 🎄 As we give to one another, post your wishlist here so the one who drew your name knows how to bless you.</p>
 
-<ol class="steps">
-  <li>Enter your <strong>song title</strong> (keep it secret, no real names!)</li>
-  <li>Write your wishlist on the sticky note, one wish per line starting with <strong>-</strong> or <strong>1.</strong>, and paste links if you have them</li>
-  <li>Press <strong>Post to tree</strong> and find your ornament with the gold ring</li>
-  <li>Tap an ornament to see the wishlist of the person you're blessing</li>
-  <li>Need to change something? Edit the form and press <strong>Save changes</strong></li>
-</ol>
+  <!-- SCREEN 1: pick a song -->
+  <section id="pickScreen" hidden>
+    <p class="intro">Christmas is about celebrating the greatest gift of all: Jesus. 🎄 Pick a song as your <strong>secret name</strong> for the exchange. Once a song is taken, nobody else can pick it.</p>
+    <div id="songList" class="songlist"></div>
+    <p><button type="button" id="recoverBtn" class="linkbtn">Already picked a song? Get back in</button></p>
+  </section>
 
-<div id="treeWrap">
-  <svg viewBox="0 0 400 500" aria-hidden="true">
-    <rect x="175" y="430" width="50" height="55" fill="#7a4a24"/>
-    <polygon points="200,20 335,170 275,170 365,300 285,300 385,440 15,440 115,300 35,300 125,170 65,170" fill="#1f7a45"/>
-    <polygon points="200,20 335,170 275,170 365,300 285,300 385,440 200,440" fill="#2e9d5c" opacity=".35"/>
-    <polygon points="200,2 207,16 222,18 211,28 214,43 200,35 186,43 189,28 178,18 193,16" fill="#e8b230"/>
-  </svg>
-  <div id="tree"></div>
-</div>
+  <!-- SCREEN 2: show the PIN -->
+  <section id="pinScreen" hidden>
+    <div class="pincard">
+      <p class="small">Your secret name</p>
+      <h2 id="pinSong"></h2>
+      <p class="small">Your secret PIN</p>
+      <div id="pinBig" class="pinbig"></div>
+      <p class="small">📸 Screenshot or write this down! This PIN opens your ornament. Only you and your Secret Santa should know it.</p>
+      <button type="button" id="pinContinue" class="primary">Continue to the tree</button>
+    </div>
+  </section>
 
-<form id="wishForm">
-  <h2>🎁 Add your wishlist</h2>
+  <!-- SCREEN 3: the tree -->
+  <main id="treeScreen" hidden>
+    <ol class="steps">
+      <li>Your song is your <strong>secret name</strong>. It's already filled in for you</li>
+      <li>Write your wishlist on the sticky note, one wish per line starting with <strong>-</strong> or <strong>1.</strong>, and paste links if you have them</li>
+      <li>Press <strong>Post to tree</strong>, then tap your own ornament to preview it</li>
+      <li>To open someone else's ornament, tap it and enter their <strong>PIN</strong> (only the mystery giver has it)</li>
+    </ol>
 
-  <label for="codeName">Song title</label>
-  <input id="codeName" maxlength="40" placeholder="e.g. God is Here" autocomplete="off" required>
+    <div id="treeWrap">
+      <svg viewBox="0 0 400 500" aria-hidden="true">
+        <rect x="175" y="430" width="50" height="55" fill="#7a4a24"/>
+        <polygon points="200,20 335,170 275,170 365,300 285,300 385,440 15,440 115,300 35,300 125,170 65,170" fill="#1f7a45"/>
+        <polygon points="200,20 335,170 275,170 365,300 285,300 385,440 200,440" fill="#2e9d5c" opacity=".35"/>
+        <polygon points="200,2 207,16 222,18 211,28 214,43 200,35 186,43 189,28 178,18 193,16" fill="#e8b230"/>
+      </svg>
+      <div id="tree"></div>
+    </div>
 
-  <label for="wishText">Wishlist (link or text)</label>
-  <textarea id="wishText" placeholder="Type one wish per line, starting with - or 1.&#10;Example:&#10;- Notebook&#10;- Tumbler" required></textarea>
+    <form id="wishForm">
+      <h2>🎁 Add your wishlist</h2>
 
-  <button type="submit">Post to tree</button>
-<button type="button" id="deleteBtn" hidden>Remove my ornament</button>
-</form>
+      <label for="codeName">Secret name (your song)</label>
+      <input id="codeName" readonly>
 
+      <label for="wishText">Wishlist (link or text)</label>
+      <textarea id="wishText" maxlength="1000" placeholder="Type one wish per line, starting with - or 1.&#10;Example:&#10;- Notebook&#10;- Tumbler" required></textarea>
 
-<section class="countdown">
-  <h2>✨ Year-End Fellowship</h2>
-  <p class="when">December 28, 2026 · 5:00 PM</p>
+      <button type="submit" id="saveBtn">Post to tree</button>
+      <button type="button" id="deleteBtn" hidden>Clear my wishlist</button>
+      <p id="status" class="status"></p>
+      <p class="pinline">Your PIN: <span id="pinShown">••••</span> <button type="button" id="pinToggle" class="linkbtn">Show</button></p>
+    </form>
+  </main>
 
-  <div class="timer" id="timer">
-    <div><span id="days">0</span><small>days</small></div>
-    <div><span id="hours">0</span><small>hours</small></div>
-    <div><span id="minutes">0</span><small>mins</small></div>
-    <div><span id="seconds">0</span><small>secs</small></div>
-  </div>
-</section>
+  <section class="countdown">
+    <h2>✨ Year-End Fellowship</h2>
+    <p class="when">December 28, 2026 · 5:00 PM</p>
+    <div class="timer" id="timer">
+      <div><span id="days">0</span><small>days</small></div>
+      <div><span id="hours">0</span><small>hours</small></div>
+      <div><span id="minutes">0</span><small>mins</small></div>
+      <div><span id="seconds">0</span><small>secs</small></div>
+    </div>
+  </section>
 
-    <dialog id="popup">
-      <h3 id="popupName"></h3>
-      <div id="popupWish"></div>
-      <button id="popupClose">Close</button>
-    </dialog>
+  <!-- Wishlist popup -->
+  <dialog id="popup">
+    <h3 id="popupName"></h3>
+    <div id="popupWish"></div>
+    <button id="popupClose">Close</button>
+  </dialog>
+
+  <!-- Ask for a PIN to open someone's ornament -->
+  <dialog id="pinDlg" class="card-dialog">
+    <h3 id="pinDlgSong"></h3>
+    <label for="pinInput">Enter this ornament's 4-digit PIN</label>
+    <input id="pinInput" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+    <p id="pinError" class="error"></p>
+    <button type="button" id="pinOpen" class="primary">Open</button>
+    <button type="button" id="pinCancel" class="linkbtn">Cancel</button>
+  </dialog>
+
+  <!-- Get back in on a new phone or browser -->
+  <dialog id="recoverDlg" class="card-dialog">
+    <h3>Get back in</h3>
+    <label for="recoverSong">Which song did you pick?</label>
+    <select id="recoverSong"></select>
+    <label for="recoverPin">Your 4-digit PIN</label>
+    <input id="recoverPin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+    <p id="recoverError" class="error"></p>
+    <button type="button" id="recoverGo" class="primary">Get back in</button>
+    <button type="button" id="recoverCancel" class="linkbtn">Cancel</button>
+  </dialog>
 
   <script type="module" src="cyf.js"></script>
 </body>
+<canvas id="snow" aria-hidden="true"></canvas>
 </html>
-
