@@ -46,7 +46,7 @@ const SONGS = [
   "Mighty to Save",
   "Lumakad sa Liwanag",
   "Pag Pangalan ay Tinawag",
-  "Hossana",
+  "Hosanna",
   "Turn It Up",
   "Holy Forever",
   "Living Hope",
@@ -98,7 +98,14 @@ function showScreen(name) {
     $("pinSong").textContent = "🎵 " + nameOf(mySong);
     $("pinBig").textContent = myPin;
   }
-  if (name === "tree") enterTree();
+  $("nowPlaying").hidden = name !== "tree";
+  if (name === "tree") {
+    $("npSong").textContent = nameOf(mySong);
+    const npArt = document.querySelector("#nowPlaying .npart");
+    npArt.textContent = "♪";
+    addCover(npArt, mySong);
+    enterTree();
+  }
   if (name === "pick") renderSongs();
 }
 
@@ -174,6 +181,25 @@ for (let k = displayOrder.length - 1; k > 0; k--) {
   displayOrder[j] = tmp;
 }
 
+// Shows covers/s01.jpg, covers/s02.jpg ... if the file exists.
+// If a song has no image, the colored ♪ tile stays.
+const coverOk = {};   // remembers which covers loaded, so the list doesn't flicker
+
+function addCover(art, id) {
+  const img = new Image();
+  img.alt = "";
+  img.onload = function () {
+    coverOk[id] = true;
+    art.textContent = "";
+    art.appendChild(img);
+  };
+  img.src = "covers/" + id + ".jpg";
+  if (coverOk[id]) {              // already loaded before: show it right away
+    art.textContent = "";
+    art.appendChild(img);
+  }
+}
+
 function renderSongs() {
   const box = $("songList");
   box.textContent = "";
@@ -181,9 +207,12 @@ function renderSongs() {
     box.textContent = "Loading songs…";
     return;
   }
+
+  let taken = 0;
   displayOrder.forEach(function (songIndex, position) {
     const id = songId(songIndex);      // the song's real id (and PIN) never changes
     const c = claims[id];
+    if (c) taken++;
 
     const b = document.createElement("button");
     b.type = "button";
@@ -191,30 +220,51 @@ function renderSongs() {
 
     const num = document.createElement("span");
     num.className = "num";
-    num.textContent = position + 1;    // number shown on screen = place in the shuffled list
+    num.textContent = position + 1;
 
+    const play = document.createElement("span");
+    play.className = "play";
+    play.textContent = "▶";
+
+    const art = document.createElement("span");
+    art.className = "art";
+    art.style.background = colors[songIndex % colors.length];
+    art.textContent = "♪";           // shown when there is no cover image
+    addCover(art, id);
+
+    const info = document.createElement("span");
+    info.className = "info";
     const title = document.createElement("span");
     title.className = "title";
     title.textContent = SONGS[songIndex];
+    const meta = document.createElement("span");
+    meta.className = "meta";
+    info.append(title, meta);
 
     const tag = document.createElement("span");
     tag.className = "tag";
 
-    b.append(num, title, tag);
+    b.append(num, play, art, info, tag);
 
     if (c && c.owner !== myId) {
       b.disabled = true;
       b.classList.add("taken");
+      meta.textContent = "Already picked";
       tag.textContent = "Taken";
     } else if (c) {
-      tag.textContent = "Yours, tap to continue";
+      b.classList.add("yours");
+      meta.textContent = "Your pick";
+      tag.textContent = "Continue";
       b.onclick = function () { finishClaim(id); };
     } else {
+      meta.textContent = "Available";
       tag.textContent = "Pick";
       b.onclick = function () { pickSong(id); };
     }
     box.appendChild(b);
   });
+
+  $("plMeta").textContent = SONGS.length + " songs · " + taken + " picked";
 }
 
 async function pickSong(id) {
@@ -338,6 +388,7 @@ function drawTree() {
     orn.style.top = y + "%";
     orn.style.background = colors[i % colors.length];
     orn.textContent = "♪";
+    addCover(orn, id);
     orn.setAttribute("aria-label", "Open " + nameOf(id));
     orn.onclick = function () { openOrnament(id); };
     tree.appendChild(orn);
@@ -521,5 +572,108 @@ function updateCountdown() {
 updateCountdown();
 const countdownTimer = setInterval(updateCountdown, 1000);
 
+// ----- Falling snow & snowflakes -----
+(function () {
+  const canvas = $("snow");
+  if (!canvas || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const ctx = canvas.getContext("2d");
+
+  let w, h, flakes = [];
+  const symbols = ["❄", "❅", "❆"];
+
+  function resize() {
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  const count = Math.min(85, Math.floor(w / 14));
+  for (let i = 0; i < count; i++) {
+    const isShape = i % 4 === 0; // 1 in 4 is a detailed snowflake, the rest are soft white snow dots
+    flakes.push({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      r: isShape ? 8 + Math.random() * 7 : 1.5 + Math.random() * 2.5,
+      speed: 0.4 + Math.random() * 1.1,
+      drift: (Math.random() - 0.5) * 0.5,
+      angle: Math.random() * Math.PI * 2,
+      spin: (Math.random() - 0.5) * 0.02,
+      opacity: 0.35 + Math.random() * 0.55,
+      symbol: isShape ? symbols[i % symbols.length] : null
+    });
+  }
+
+  function animate() {
+    ctx.clearRect(0, 0, w, h);
+    flakes.forEach(function (f) {
+      f.y += f.speed;
+      f.x += f.drift + Math.sin(f.y * 0.012) * 0.35;
+      f.angle += f.spin;
+
+      if (f.y > h + 15) { f.y = -15; f.x = Math.random() * w; }
+      if (f.x > w + 15) f.x = -15;
+      if (f.x < -15) f.x = w + 15;
+
+      ctx.save();
+      ctx.globalAlpha = f.opacity;
+      ctx.fillStyle = "#ffffff";
+
+      if (f.symbol) {
+        ctx.translate(f.x, f.y);
+        ctx.rotate(f.angle);
+        ctx.font = f.r + "px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(f.symbol, 0, 0);
+      } else {
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    });
+    requestAnimationFrame(animate);
+  }
+  animate();
+})();
+
+// ----- Background audio (auto-starts on first tap, with mute toggle) -----
+(function () {
+  const audio = $("bgMusic");
+  const btn = $("musicBtn");
+  if (!audio || !btn) return;
+
+  audio.volume = 0.35; // gentle background volume (0.0 to 1.0)
+  let userMuted = false;
+
+  function updateIcon() {
+    const isPlaying = !audio.paused && !audio.muted;
+    btn.textContent = isPlaying ? "🔊" : "🔇";
+    btn.classList.toggle("playing", isPlaying);
+  }
+
+  function tryPlay() {
+    if (userMuted || !audio.paused) return;
+    audio.play().then(updateIcon).catch(function () {
+      // Browser blocked autoplay until user interacts
+    });
+  }
+
+  // Try immediately, and also start on the user's first click/tap anywhere
+  tryPlay();
+  document.addEventListener("pointerdown", tryPlay, { once: true });
+
+  btn.onclick = function () {
+    if (audio.paused) {
+      userMuted = false;
+      audio.play().then(updateIcon);
+    } else {
+      userMuted = true;
+      audio.pause();
+      updateIcon();
+    }
+  };
+})();
 // ----- Start -----
 showScreen(screen);

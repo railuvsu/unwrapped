@@ -10,11 +10,23 @@
   <link rel="stylesheet" href="cyf.css">
 </head>
 <body>
+  <canvas id="snow" aria-hidden="true"></canvas>
+  <audio id="bgMusic" src="bg-music.mp3" loop preload="auto"></audio>
+  <button type="button" id="musicBtn" class="music-btn" aria-label="Toggle background music" title="Toggle music">🔇</button>
   <h1>UNWRAPPED</h1>
 
   <!-- SCREEN 1: pick a song -->
   <section id="pickScreen" hidden>
-    <p class="intro">Christmas is about celebrating the greatest gift of all: Jesus. 🎄 Pick a song as your <strong>secret name</strong> for the exchange. Once a song is taken, nobody else can pick it.</p>
+    <div class="plhead">
+      <div class="cover">🎄</div>
+      <div class="plinfo">
+        <small>PLAYLIST</small>
+        <h2>Pick Your Secret Song</h2>
+        <p id="plMeta">Loading…</p>
+      </div>
+    </div>
+    <p class="intro">Christmas is about celebrating the greatest gift of all: Jesus. 🎄 Choose a song as your <strong>secret name</strong> for the exchange. Once a song is taken, nobody else can pick it.</p>
+    <div class="colhead"><span>#</span><span>Title</span></div>
     <div id="songList" class="songlist"></div>
     <p><button type="button" id="recoverBtn" class="linkbtn">Already picked a song? Get back in</button></p>
   </section>
@@ -26,7 +38,7 @@
       <h2 id="pinSong"></h2>
       <p class="small">Your secret PIN</p>
       <div id="pinBig" class="pinbig"></div>
-      <p class="small">📸 Screenshot or write this down! This PIN opens your ornament. Only you and your Secret Santa should know it.</p>
+      <p class="small">📸 Screenshot or write this down! This PIN opens your ornament. Only you and your mystery gifter should know it.</p>
       <button type="button" id="pinContinue" class="primary">Continue to the tree</button>
     </div>
   </section>
@@ -37,7 +49,7 @@
       <li>Your song is your <strong>secret name</strong>. It's already filled in for you</li>
       <li>Write your wishlist on the sticky note, one wish per line starting with <strong>-</strong> or <strong>1.</strong>, and paste links if you have them</li>
       <li>Press <strong>Post to tree</strong>, then tap your own ornament to preview it</li>
-      <li>To open someone else's ornament, tap it and enter their <strong>PIN</strong> (only the mystery giver has it)</li>
+      <li>To open someone else's ornament, tap it and enter their <strong>PIN</strong> (only their mystery gifter has it)</li>
     </ol>
 
     <div id="treeWrap">
@@ -77,6 +89,13 @@
     </div>
   </section>
 
+  <!-- Now playing bar (shows your song on the tree screen) -->
+  <div id="nowPlaying" hidden>
+    <span class="npart">♪</span>
+    <span class="npinfo"><b id="npSong"></b><small>Your secret name</small></span>
+    <span class="npdot" aria-hidden="true"></span>
+  </div>
+
   <!-- Wishlist popup -->
   <dialog id="popup">
     <h3 id="popupName"></h3>
@@ -108,5 +127,4 @@
 
   <script type="module" src="cyf.js"></script>
 </body>
-<canvas id="snow" aria-hidden="true"></canvas>
 </html>
