@@ -86,9 +86,13 @@ let screen = (mySong && myPin) ? "tree" : "pick";
 let listening = false;
 let askingId = null;
 
+// ----- Admin Mode (visit yoursite.com/?admin=christmas2026) -----
+const ADMIN_PASS = "christmas2026"; // Change this to your own secret password
+const isAdmin = new URLSearchParams(window.location.search).get("admin") === ADMIN_PASS;
+if (isAdmin) screen = "tree";
+
 const colors = ["#c62f3b", "#e8b230", "#2d6fd1", "#8a3fc2", "#e8742a"];
 
-// ----- Screens -----
 function showScreen(name) {
   screen = name;
   $("pickScreen").hidden = name !== "pick";
@@ -98,18 +102,29 @@ function showScreen(name) {
     $("pinSong").textContent = "🎵 " + nameOf(mySong);
     $("pinBig").textContent = myPin;
   }
-  $("nowPlaying").hidden = name !== "tree";
+  $("nowPlaying").hidden = name !== "tree" || isAdmin;
   if (name === "tree") {
-    $("npSong").textContent = nameOf(mySong);
-    const npArt = document.querySelector("#nowPlaying .npart");
-    npArt.textContent = "♪";
-    addCover(npArt, mySong);
+    if (!isAdmin) {
+      $("npSong").textContent = nameOf(mySong);
+      const npArt = document.querySelector("#nowPlaying .npart");
+      npArt.textContent = "♪";
+      addCover(npArt, mySong);
+    }
     enterTree();
   }
   if (name === "pick") renderSongs();
 }
 
 async function enterTree() {
+  if (isAdmin) {
+    $("wishForm").hidden = true;
+    document.querySelector(".steps").innerHTML =
+      "<li>👀 <strong>Organizer View:</strong> You are viewing the live tree anonymously without claiming a song.</li>" +
+      "<li>Tap any ornament and enter its PIN (or your admin password) to inspect a wishlist.</li>";
+    drawTree();
+    return;
+  }
+
   $("codeName").value = nameOf(mySong);
   $("pinShown").textContent = "••••";
   $("pinToggle").textContent = "Show";
@@ -155,7 +170,7 @@ onAuthStateChanged(auth, function (user) {
     loaded = true;
 
     // If the organizer reset the database, send this device back to the start
-    if (screen === "tree" && !snap.metadata.fromCache && mySong && !claims[mySong]) {
+    if (screen === "tree" && !isAdmin && !snap.metadata.fromCache && mySong && !claims[mySong]) {
       store.remove("mySong");
       store.remove("myPin");
       mySong = null;
